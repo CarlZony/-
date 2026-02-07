@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <title>2026 家電運裝費自動試算系統 - 楠梓店</title>
+    <style>
+        body { font-family: "Microsoft JhengHei", sans-serif; background-color: #f4f7f6; padding: 20px; }
+        .container { max-width: 600px; background: white; padding: 30px; border-radius: 15px; box-shadow: 0 5px 15px rgba(0,0,0,0.1); margin: auto; }
+        h2 { color: #2c3e50; text-align: center; border-bottom: 2px solid #3498db; padding-bottom: 10px; }
+        .form-group { margin-bottom: 15px; }
+        label { display: block; margin-bottom: 5px; font-weight: bold; color: #34495e; }
+        select, input { width: 100%; padding: 10px; border: 1px solid #ddd; border-radius: 5px; font-size: 16px; }
+        .result-box { background: #e8f6fd; padding: 20px; border-radius: 10px; margin-top: 20px; }
+        .result-line { display: flex; justify-content: space-between; margin-bottom: 10px; font-size: 18px; }
+        .total { font-weight: bold; color: #e74c3c; border-top: 1px solid #ccc; pt: 10px; font-size: 24px; }
+        .note { font-size: 12px; color: #7f8c8d; margin-top: 10px; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h2>🏠 家電運裝報價試算</h2>
+    
+    <div class="form-group">
+        <label>1. 選擇電器種類</label>
+        <select id="category" onchange="updateSpecs()">
+            <option value="">-- 請選擇 --</option>
+            <option value="TV">液晶電視</option>
+            <option value="REF">冰箱 / 冷凍櫃</option>
+            <option value="WM">洗衣機 / 乾衣機</option>
+            <option value="AC">冷氣空調 (1對1分離式)</option>
+        </select>
+    </div>
+
+    <div class="form-group">
+        <label>2. 選擇規格</label>
+        <select id="spec"></select>
+    </div>
+
+    <div class="form-group">
+        <label>3. 配送區域 (楠梓店出發)</label>
+        <select id="zone">
+            <option value="0">S0區 ($0): 楠梓/左營/岡山/鳳山/仁武/三民...</option>
+            <option value="100">S1區 ($100): 小港/前鎮/旗津/路竹/永安...</option>
+            <option value="300">S2區 ($300): 大樹/大寮/屏東市/九如/里港...</option>
+            <option value="500">S3區 ($500): 旗山/美濃/潮州/東港/萬丹...</option>
+            <option value="800">S4區 ($800): 六龜/甲仙/林邊/佳冬/萬巒...</option>
+            <option value="1200">S5區 ($1200): 枋寮/枋山/那瑪夏/茂林...</option>
+            <option value="1800">S6區 ($1800): 車城/牡丹/桃源...</option>
+            <option value="2200">S7區 ($2200): 恆春/滿州...</option>
+        </select>
+    </div>
+
+    <div class="form-group">
+        <label>4. 配送樓層 (無電梯樓層)</label>
+        <input type="number" id="floor" value="1" min="1" placeholder="樓層，例如：5">
+    </div>
+
+    <button onclick="calculate()" style="width:100%; padding:15px; background:#3498db; color:white; border:none; border-radius:5px; font-size:18px; cursor:pointer;">開始試算金額</button>
+
+    <div class="result-box" id="result" style="display:none;">
+        <div class="result-line"><span>標準安裝費:</span><span id="resBase">$0</span></div>
+        <div class="result-line"><span>跨區費:</span><span id="resZone">$0</span></div>
+        <div class="result-line"><span>樓層費:</span><span id="resFloor">$0</span></div>
+        <div class="result-line total"><span>預估總計:</span><span id="resTotal">$0</span></div>
+        <p class="note">※ 註：此金額不含特殊施工(如架子、洗孔、銅管延長)與危險施工費，請依現場師傅報價為準。</p>
+    </div>
+</div>
+
+<script>
+const data = {
+    TV: [
+        { n: "32吋(含)以下", p: 300, f: 50 },
+        { n: "33吋-49吋", p: 450, f: 50 },
+        { n: "50吋-54吋", p: 550, f: 50 },
+        { n: "55吋-59吋", p: 600, f: 100 },
+        { n: "60吋-74吋", p: 700, f: 100 },
+        { n: "75吋(含)以上", p: 1300, f: 100 }
+    ],
+    REF: [
+        { n: "100公升(含)以下", p: 200, f: 50 },
+        { n: "101-299公升", p: 300, f: 50 },
+        { n: "300-499公升", p: 500, f: 100 },
+        { n: "500-599公升", p: 700, f: 100 },
+        { n: "600公升(含)以上", p: 900, f: 100 },
+        { n: "對開冰箱", p: 1200, f: 100 },
+        { n: "LG敲敲門冰箱", p: 1500, f: 100 }
+    ],
+    WM: [
+        { n: "直立式 12.5kg以下", p: 300, f: 50 },
+        { n: "直立式 13kg以上", p: 400, f: 100 },
+        { n: "滾筒式 13kg以下", p: 600, f: 100 },
+        { n: "滾筒式 17kg以上", p: 750, f: 100 },
+        { n: "洗衣塔(一體成形)", p: 2700, f: 150 }
+    ],
+    AC: [
+        { n: "3.6kW 以下", p: 3100, f: 100 },
+        { n: "3.7-5.2kW", p: 3900, f: 100 },
+        { n: "5.3-7.2kW", p: 5000, f: 100 },
+        { n: "7.3-11.6kW", p: 8000, f: 100 },
+        { n: "11.7kW 以上", p: 9200, f: 100 }
+    ]
+};
+
+function updateSpecs() {
+    const cat = document.getElementById('category').value;
+    const specSelect = document.getElementById('spec');
+    specSelect.innerHTML = "";
+    if (cat) {
+        data[cat].forEach((item, index) => {
+            let opt = document.createElement('option');
+            opt.value = index;
+            opt.text = item.n;
+            specSelect.add(opt);
+        });
+    }
+}
+
+function calculate() {
+    const cat = document.getElementById('category').value;
+    const specIdx = document.getElementById('spec').value;
+    const zoneFee = parseInt(document.getElementById('zone').value);
+    const floor = parseInt(document.getElementById('floor').value);
+
+    if (!cat) return alert("請選擇電器種類");
+
+    const selected = data[cat][specIdx];
+    const baseFee = selected.p;
+    
+    // 樓層費公式：3樓起跳 (floor-2) * 費率
+    let floorFee = 0;
+    if (floor >= 3) {
+        floorFee = (floor - 2) * selected.f;
+    }
+
+    document.getElementById('resBase').innerText = "$" + baseFee;
+    document.getElementById('resZone').innerText = "$" + zoneFee;
+    document.getElementById('resFloor').innerText = "$" + floorFee;
+    document.getElementById('resTotal').innerText = "$" + (baseFee + zoneFee + floorFee);
+    document.getElementById('result').style.display = "block";
+}
+</script>
+
+</body>
+</html>
